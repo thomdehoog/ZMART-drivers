@@ -256,6 +256,38 @@ class TestFreeDrive:
         )
 
 
+#: A job's ``zPosition`` when LAS X runs a hardware configuration without a
+#: z-galvo: only z-wide is there (seen on the STELLARIS, 2026-12-03).
+NO_GALVO_Z_POSITION = {"z-wide": {"id": 2, "position": 2871.530150986744, "unit": "µm"}}
+
+
+class TestNoZGalvoFitted:
+    """Without a z-galvo there is no galvo offset: it reads 0, and the focus is z-wide."""
+
+    def test_the_missing_galvo_reads_zero(self):
+        settings = {**raw_settings(), "zPosition": NO_GALVO_Z_POSITION}
+        assert z_um_from_settings(settings, "z-galvo") == 0.0
+        assert z_um_from_settings(settings, "z-wide") == pytest.approx(2871.530150986744)
+
+    def test_a_missing_z_wide_is_still_refused(self):
+        settings = {**raw_settings(), "zPosition": {"z-galvo": {"position": 0.0}}}
+        with pytest.raises(RuntimeError, match="z-wide readback missing"):
+            z_um_from_settings(settings, "z-wide")
+
+    def test_the_snapshot_reads_the_focus_from_z_wide(self, monkeypatch):
+        monkeypatch.setattr(_readers, "get_xy", lambda c: {"x_um": 1.0, "y_um": 2.0})
+        monkeypatch.setattr(_readers, "get_selected_job", lambda c, **k: {"Name": "Overview"})
+        monkeypatch.setattr(
+            _readers, "get_job_settings",
+            lambda c, j, **k: {**raw_settings(), "zPosition": NO_GALVO_Z_POSITION},
+        )
+        from zmart_drivers.leica.stellaris.navigator_expert.methods import Session
+
+        snap = _frame.hardware_snapshot(Session(client=object(), connection={}, hash6="000abc"))
+        assert snap["z_galvo_um"] == 0.0
+        assert snap["z_wide_um"] == pytest.approx(2871.530150986744)
+
+
 class TestCallers:
     def test_a_z_move_is_confirmed_where_the_drive_is(self, server, monkeypatch):
         server.Hardware.ZPosZGalvo = 50e-6

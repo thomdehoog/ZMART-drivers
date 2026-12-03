@@ -476,6 +476,10 @@ def z_um_from_settings(settings, key, *, saved=None, direct=True):
     ``RuntimeError`` when ``zPosition`` or the per-drive value is
     unavailable (almost always means the job is not selected or the
     LAS X version does not expose Z readback in this shape).
+
+    A hardware configuration without a z-galvo leaves the drive out of
+    ``zPosition`` altogether; the z-galvo then reads 0, because there is
+    no galvo offset, and the focus is z-wide alone.
     """
     ch = make_changeable_copy(settings)
     if ch and (ch.get("stack") or {}).get("zDrive") == key:
@@ -500,6 +504,9 @@ def z_um_from_settings(settings, key, *, saved=None, direct=True):
             ) from why
     if not ch or "zPosition" not in ch:
         raise RuntimeError("zPosition not in job settings - LAS X version mismatch?")
+    if key == "z-galvo" and key not in ch["zPosition"]:
+        # LAS X runs without a z-galvo: no galvo, no galvo offset.
+        return 0.0
     val = ch["zPosition"].get(key)
     if isinstance(val, dict):
         val = val.get("position")
