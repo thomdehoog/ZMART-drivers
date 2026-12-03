@@ -97,7 +97,63 @@ the stand itself, and it stops if it notices that it did.
 
 ## Changing them
 
-Changing these numbers is what Leica's Parfocality/Parcentricity wizard is
-for (the gear button beside the objective selector in LAS X). The script here
-does not change anything. Remember that after any change the ZMART objective
-calibration has to be measured again.
+**Please read this whole section before you change anything.** These numbers
+belong to the microscope, not to one user. The stand uses them at every
+objective change, for everybody, in LAS X as well as in ZMART. A wrong number
+makes every objective change land in the wrong place until it is put right.
+
+There are two ways to change them.
+
+**Leica's Parfocality/Parcentricity wizard** (the gear button beside the
+objective selector in LAS X). It takes you through the objectives one by one.
+For each one you focus and centre the sample by eye, and the wizard stores
+where the focus and the stage then stand. It is the way Leica offers, and it
+is as exact as your eye and hand.
+
+**`set_stand_objective_values.py`**, beside this note. It writes a number you
+give it, so the result can be as exact as a measurement, for example the
+offset that ZMART's objective calibration measured. It works in the stand's
+own steps: one parfocality step is 3.8045 nm of focus, one parcentricity step
+4.8828 nm of stage travel. A shift of 1 um is about 263 parfocality steps or
+205 parcentricity steps.
+
+```
+python set_stand_objective_values.py show
+python set_stand_objective_values.py set 3 parfocality 471183
+python set_stand_objective_values.py set 3 parfocality 471183 --yes
+python set_stand_objective_values.py restore <backup file> --yes
+```
+
+The script is built to be hard to misuse:
+
+- `show` only reads.
+- `set` and `restore` first say what would change and then stop. They write
+  only when you add `--yes`.
+- Before writing, all current values are saved to a backup file in the folder
+  `zmart_stand_objective_values` in your home folder. `restore` puts such a
+  file back.
+- After writing, the value is read back from the stand and shown.
+- A change of more than about 50 um is refused as a likely typing mistake.
+
+What was tested on the STELLARIS on 3 December 2026: the 20x's parfocality was
+raised by 26 steps (0.099 um). At the next objective change z-wide moved by
+6.015 um where it had moved by 6.114 um before, which is exactly that
+difference. The value was then put back, and the move was 6.114 um again. The
+script's own writing, backup and restore were tested the same evening with the
+same small change, and an objective change afterwards moved by 6.114 um.
+
+Three things to remember after a change:
+
+1. **The stand uses the new value at once**, from the very next objective
+   change.
+2. **LAS X shows the old value until it is restarted.** Its state tree is a
+   copy from when LAS X started. Anything that reads the state tree sees the
+   old number until then.
+3. **The ZMART objective calibration has to be measured again.** It was
+   measured on top of the old values.
+
+What was not tested: whether a changed value is still there after LAS X was
+restarted and after the stand was switched off and on. It is expected to be,
+because the stand keeps it, but check it the first time. Check a new value
+with a real sample as well: put a feature in the middle and in focus under
+one objective, change to the other, and look where it lands.
